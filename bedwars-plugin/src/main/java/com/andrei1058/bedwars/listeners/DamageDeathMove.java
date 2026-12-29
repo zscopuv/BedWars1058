@@ -56,6 +56,7 @@ import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.projectiles.ProjectileSource;
 import org.bukkit.util.Vector;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.jetbrains.annotations.NotNull;
 
 import java.text.DecimalFormat;
@@ -85,41 +86,66 @@ public class DamageDeathMove implements Listener {
 
     @EventHandler
     public void onDamage(EntityDamageEvent e) {
+    
+        // Lobby world protections
+        if (e.getEntity().getWorld().getName()
+                .equalsIgnoreCase(BedWars.getLobbyWorld())) {
+    
+            // Prevent all player damage in the lobby
+            if (e.getEntity() instanceof Player) {
+                e.setCancelled(true);
+                return;
+            }
+    
+            // Prevent mobs from taking fall, fire and lava damage in the lobby
+            if (e.getEntity() instanceof LivingEntity
+                    && (e.getCause() == EntityDamageEvent.DamageCause.FALL
+                    || e.getCause() == EntityDamageEvent.DamageCause.FIRE
+                    || e.getCause() == EntityDamageEvent.DamageCause.FIRE_TICK
+                    || e.getCause() == EntityDamageEvent.DamageCause.LAVA)
+                    && e.getEntity().getWorld().getName()
+                            .equalsIgnoreCase(BedWars.getLobbyWorld())) {
+                e.setCancelled(true);
+                return;
+            }
+    
+            // Prevent players from damaging mobs
+            if (e.getEntity() instanceof LivingEntity
+                    && e instanceof EntityDamageByEntityEvent
+                    && ((EntityDamageByEntityEvent) e).getDamager() instanceof Player) {
+                e.setCancelled(true);
+                return;
+            }
+        }
+    
+        // Existing arena protections
         if (e.getEntity() instanceof Player) {
             Player p = (Player) e.getEntity();
             IArena a = Arena.getArenaByPlayer(p);
+    
             if (a != null) {
                 if (a.isSpectator(p)) {
                     e.setCancelled(true);
                     return;
                 }
+    
                 if (a.isReSpawning(p)) {
                     e.setCancelled(true);
                     return;
                 }
+    
                 if (a.getStatus() != GameState.playing) {
                     e.setCancelled(true);
                     return;
                 }
-
-                // todo why did I set this to 1? disabled for now
-                /*if (e.getCause() == EntityDamageEvent.DamageCause.BLOCK_EXPLOSION) {
-                    e.setDamage(1);
-                    return;
-                }*/
-                //if (e.getCause() == EntityDamageEvent.DamageCause.FALL) {
+    
                 if (BedWarsTeam.reSpawnInvulnerability.containsKey(p.getUniqueId())) {
                     if (BedWarsTeam.reSpawnInvulnerability.get(p.getUniqueId()) > System.currentTimeMillis()) {
                         e.setCancelled(true);
-                    } else BedWarsTeam.reSpawnInvulnerability.remove(p.getUniqueId());
+                    } else {
+                        BedWarsTeam.reSpawnInvulnerability.remove(p.getUniqueId());
+                    }
                 }
-                //}
-
-            }
-        }
-        if (BedWars.getServerType() == ServerType.MULTIARENA) {
-            if (e.getEntity().getLocation().getWorld().getName().equalsIgnoreCase(BedWars.getLobbyWorld())) {
-                e.setCancelled(true);
             }
         }
     }
@@ -317,10 +343,11 @@ public class DamageDeathMove implements Listener {
                 }
             }
         }*/
-        if (BedWars.getServerType() == ServerType.MULTIARENA) {
-            if (e.getEntity().getLocation().getWorld().getName().equalsIgnoreCase(BedWars.getLobbyWorld())) {
-                e.setCancelled(true);
-            }
+        if (BedWars.getServerType() == ServerType.MULTIARENA
+                && e.getEntity() instanceof Player
+                && e.getEntity().getWorld().getName()
+                        .equalsIgnoreCase(BedWars.getLobbyWorld())) {
+            e.setCancelled(true);
         }
     }
 
